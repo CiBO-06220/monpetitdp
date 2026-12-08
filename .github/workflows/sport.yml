@@ -1,11 +1,11 @@
 # MON PETIT DP : prépare les lieux sportifs de l'app Sport (dossier sport/).
-# Tourne chaque nuit à 3 h 17 (heure UTC) ; ne refait que les carrés de plus de 25 jours (environ une fois par mois).
-# Peut aussi se lancer à la main depuis l'onglet « Actions ».
+# Méthode : fichier complet OpenStreetMap de la France (Geofabrik) → tri des lieux sportifs (osmium) → petits fichiers.
+# Se lance tout seul le 3 de chaque mois à 3 h 17 (heure UTC), ou à la main depuis l'onglet « Actions ».
 name: Lieux sportifs (app Sport)
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 3 * *"
   workflow_dispatch:
 
 concurrency:
@@ -17,20 +17,42 @@ permissions:
 jobs:
   construire:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: Installer osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Télécharger OpenStreetMap (France et outre-mer, Geofabrik)
+        run: |
+          mkdir -p /tmp/osm && cd /tmp/osm
+          curl -sSfL -o fr.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf
+          for d in guadeloupe martinique guyane reunion mayotte; do
+            curl -sSfL -o $d.osm.pbf https://download.geofabrik.de/europe/france/$d-latest.osm.pbf || echo "pas de fichier pour $d"
+          done
+          ls -lh
+      - name: Garder seulement les lieux sportifs
+        run: |
+          cd /tmp/osm
+          L=""
+          for f in *.osm.pbf; do
+            n=${f%.osm.pbf}
+            osmium tags-filter -O -o $n-sport.osm.pbf $f \
+              nwr/leisure=fitness_centre,fitness_station,track,pitch,sports_centre,stadium,sports_hall,swimming_pool,water_park,golf_course \
+              nwr/sport=calisthenics
+            osmium export -O -f geojsonseq -o $n.geojsonseq $n-sport.osm.pbf
+            L="$L,/tmp/osm/$n.geojsonseq"
+          done
+          echo "LISTE=${L#,}" >> $GITHUB_ENV
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Interroger OpenStreetMap et écrire les fichiers
-        run: python outils/construire_sport.py
-      - name: Enregistrer dans le dépôt (même si tout n'est pas fini)
-        if: always()
+      - name: Écrire les fichiers de l'app
+        run: python outils/construire_sport.py "$LISTE"
+      - name: Enregistrer dans le dépôt
         run: |
           git config user.name "mon-petit-dp-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add sport
+          git add -A sport
           git commit -m "Lieux sportifs : mise à jour du $(date +%F)" || echo "Rien de nouveau"
           git pull --rebase || true
           git push
