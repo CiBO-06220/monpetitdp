@@ -1,11 +1,15 @@
-# MON PETIT DP : prépare chaque mois les lieux sportifs de l'app Sport (dossier sport/).
-# Se lance tout seul le 3 de chaque mois à 3 h 17 (heure UTC), ou à la main depuis l'onglet « Actions ».
+# MON PETIT DP : prépare les lieux sportifs de l'app Sport (dossier sport/).
+# Tourne chaque nuit à 3 h 17 (heure UTC) ; ne refait que les carrés de plus de 25 jours (environ une fois par mois).
+# Peut aussi se lancer à la main depuis l'onglet « Actions ».
 name: Lieux sportifs (app Sport)
 
 on:
   schedule:
-    - cron: "17 3 3 * *"
+    - cron: "17 3 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: lieux-sportifs
 
 permissions:
   contents: write
@@ -13,7 +17,7 @@ permissions:
 jobs:
   construire:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,10 +25,12 @@ jobs:
           python-version: "3.12"
       - name: Interroger OpenStreetMap et écrire les fichiers
         run: python outils/construire_sport.py
-      - name: Enregistrer dans le dépôt
+      - name: Enregistrer dans le dépôt (même si tout n'est pas fini)
+        if: always()
         run: |
           git config user.name "mon-petit-dp-bot"
           git config user.email "actions@users.noreply.github.com"
           git add sport
           git commit -m "Lieux sportifs : mise à jour du $(date +%F)" || echo "Rien de nouveau"
+          git pull --rebase || true
           git push
