@@ -1,7 +1,8 @@
 {
-  "id": "test-1",
-  "titre": "Bienvenue sur la 3.0",
-  "texte": "Merci d'utiliser MON PETIT DP !\nN'hésitez pas à partager l'app avec vos collègues.",
-  "bouton": "OK",
-  "plateforme": "tous"
+  "id": "promo-noel-2026",
+  "titre": "Promo de Noël 😇",
+  "texte": "MON PETIT DP est à −33 % en ce moment.\nAchat unique, pas d'abonnement : vous payez une fois, c'est à vous pour toujours.\nFaites passer le mot à vos collègues !",
+  "bouton": "Compris !",
+  "plateforme": "tous",
+  "jusqu_au": "2026-12-31"
 }
